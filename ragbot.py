@@ -1,5 +1,6 @@
-import os
+\import os
 import re
+import time
 
 import faiss
 import fitz  # PyMuPDF
@@ -7,7 +8,8 @@ import streamlit as st
 from google import genai
 from sentence_transformers import SentenceTransformer
 
-MODEL_NAME = "gemini-3.8-flash"
+# Tried in order: if one is busy, the next is used
+MODEL_NAMES = ["gemini-3.8-flash", "gemini-3.5-flash-lite", "gemini-3.1-flash-lite"]
 TOP_K = 3
 CHUNK_SIZE = 800
 OVERLAP = 100
@@ -66,11 +68,22 @@ def retrieve(question, chunks, index):
 
 
 def ask_gemini(client, prompt):
-    try:
-        response = client.models.generate_content(model=MODEL_NAME, contents=prompt)
-        return response.text or "No answer returned."
-    except Exception as error:
-        return f"Gemini error: {error}"
+    last_error = None
+    for model in MODEL_NAMES:
+        for attempt in range(2):
+            try:
+                response = client.models.generate_content(model=model, contents=prompt)
+                return response.text or "No answer returned."
+            except Exception as error:
+                last_error = error
+                code = getattr(error, "code", None)
+                if code not in (404, 429, 500, 503):
+                    return f"Gemini error: {error}"
+                if code in (404, 429):
+                    break  # retrying the same model won't help right away
+                if attempt == 0:
+                    time.sleep(2)
+    return f"All models failed. Please try again later. Last error: {last_error}"
 
 
 api_key = get_api_key()
