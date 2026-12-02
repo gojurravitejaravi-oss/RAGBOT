@@ -7,7 +7,7 @@ import streamlit as st
 from google import genai
 from sentence_transformers import SentenceTransformer
 
-MODEL_NAME = "gemini-flash-latest"
+MODEL_NAME = "gemini-3.8-flash"
 TOP_K = 3
 CHUNK_SIZE = 800
 OVERLAP = 100
@@ -77,7 +77,7 @@ api_key = get_api_key()
 if not api_key:
     st.error("GEMINI_API_KEY not found. Add it to .streamlit/secrets.toml")
     st.stop()
-client = genai.Client(api_key=api_key)
+client = genai.Client(api_key=api_key, http_options={"api_version": "v1beta"})
 
 uploaded = st.file_uploader("Upload your PDF", type="pdf")
 if uploaded is None:
